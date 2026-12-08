@@ -135,7 +135,8 @@ std::string serialize_result(Result &result)
     result_str += "\"isl_ast\": \"" + result.isl_ast + "\",";
     result_str += "\"exec_times\": \"" + result.exec_times + "\",";
     result_str += "\"success\": " + std::to_string(result.success) + ",";
-    result_str += "\"additional_info\": \"" + result.additional_info + "\"";
+    result_str += "\"additional_info\": \"" + result.additional_info + "\",";
+    result_str += "\"violation\": " + (result.violation.empty() ? std::string("null") : result.violation);
     result_str += "}";
     return result_str;
 }

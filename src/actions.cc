@@ -83,6 +83,13 @@ static int shared_loop_level(tiramisu::computation *a, tiramisu::computation *b)
     return level;
 }
 
+// Tiramisu's explanation of the last failed legality check, or "null".
+static std::string last_violation_or_null()
+{
+    std::string violation = tiramisu::get_last_legality_violation();
+    return violation.empty() ? "null" : violation;
+}
+
 bool apply_action(std::string action_str, tiramisu::function *implicit_function, Result &result)
 {
     if (action_str.empty()) return true;
@@ -608,8 +615,16 @@ bool apply_actions_from_schedule_str(std::string schedule_str, tiramisu::functio
     }
 
     bool is_legal = true;
-    for (auto &token : tokens)
-        is_legal &= apply_action(token, implicit_function, result);
+    for (size_t index = 0; index < tokens.size(); index++)
+    {
+        tiramisu::clear_last_legality_violation();
+        bool action_is_legal = apply_action(tokens[index], implicit_function, result);
+        if (!action_is_legal && result.violation.empty())
+            result.violation = "{\"stage\":\"action\",\"action_index\":" + std::to_string(index) +
+                               ",\"action\":\"" + tokens[index] + "\",\"reason\":" +
+                               last_violation_or_null() + "}";
+        is_legal &= action_is_legal;
+    }
 
     return is_legal;
 }
@@ -633,10 +648,20 @@ Result schedule_str_to_result(std::string function_name, std::string schedule_st
     is_legal &= apply_actions_from_schedule_str(schedule_str, implicit_function, result);
 
     tiramisu::prepare_schedules_for_legality_checks();
-    is_legal &= tiramisu::check_legality_of_function();
+    tiramisu::clear_last_legality_violation();
+    bool dependencies_are_legal = tiramisu::check_legality_of_function();
+    if (!dependencies_are_legal && result.violation.empty())
+        result.violation = "{\"stage\":\"final\",\"check\":\"dependencies\",\"reason\":" +
+                           last_violation_or_null() + "}";
+    is_legal &= dependencies_are_legal;
     // Re-verify parallelization on the final schedule: a parallel tag applied
     // earlier may have been invalidated by a later interchange/tiling.
-    is_legal &= tiramisu::check_legality_of_parallelism();
+    tiramisu::clear_last_legality_violation();
+    bool parallelism_is_legal = tiramisu::check_legality_of_parallelism();
+    if (!parallelism_is_legal && result.violation.empty())
+        result.violation = "{\"stage\":\"final\",\"check\":\"parallelism\",\"reason\":" +
+                           last_violation_or_null() + "}";
+    is_legal &= parallelism_is_legal;
     result.legality = is_legal;
     // Code-generation AST construction is only valid after the transformed
     // schedule passes legality.  Besides avoiding work for rejected schedules,

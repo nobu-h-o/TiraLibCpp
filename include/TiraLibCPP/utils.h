@@ -29,6 +29,13 @@ struct Result
     std::string exec_times;
     std::string additional_info;
     bool success;
+    // Why the schedule is illegal, as a JSON object ("" when legal or unknown):
+    //   {"stage":"action","action_index":i,"action":"<token>","reason":R}
+    //     when applying the i-th action of the schedule string failed, or
+    //   {"stage":"final","check":"dependencies"|"parallelism","reason":R}
+    //     when the whole-schedule check failed. R is Tiramisu's explanation
+    //     (see tiramisu::get_last_legality_violation) or null.
+    std::string violation;
 };
 
 tiramisu::computation *get_computation_by_name(std::string comp_name, tiramisu::function *implicit_function);
